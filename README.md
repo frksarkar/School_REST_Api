@@ -1,231 +1,202 @@
 # School Management REST API
 
-Welcome to the School Management REST API project! This API is designed to manage various aspects of a school, including administrative functions, academic years, class levels, programs, subjects, teachers, students, and exams. Below you'll find details on how to set up, use, and contribute to this project.
+A role-based REST API for managing a school's academic operations — academic years and terms, class levels, programs, subjects, year groups, teachers, students, exams, questions and exam results. Built with **Node.js**, **Express**, **MongoDB** and **JWT authentication**.
 
-## Table of Contents
+[![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Express](https://img.shields.io/badge/Express-4-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com)
+[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com)
+[![JWT](https://img.shields.io/badge/Auth-JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)](https://jwt.io)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 
--   [Getting Started](#getting-started)
-    -   [Prerequisites](#prerequisites)
-    -   [Installation](#installation)
-    -   [Running the Application](#running-the-application)
--   [API Endpoints](#api-endpoints)
-    -   [Admins](#admins)
-    -   [Academic Years](#academic-years)
-    -   [Academic Terms](#academic-terms)
-    -   [Class Levels](#class-levels)
-    -   [Programs](#programs)
-    -   [Subjects](#subjects)
-    -   [Year Groups](#year-groups)
-    -   [Teachers](#teachers)
-    -   [Exams](#exams)
-    -   [Students](#students)
-    -   [Questions](#questions)
-    -   [Exam Results](#exam-results)
--   [Contributing](#contributing)
--   [License](#license)
+## Features
+
+- **Role-based access control** — separate authentication and authorisation flows for **admins**, **teachers** and **students**.
+- **JWT authentication** — passwords are hashed with `bcrypt`, and protected routes require a `Bearer` token with a one-day expiry.
+- **Admin management** — register and log in admins; suspend, unsuspend, withdraw or unwithdraw teachers; publish and unpublish exams.
+- **Academic structure** — full CRUD for academic years, academic terms, class levels, programs, subjects and year groups.
+- **Staff & students** — admins register and manage teachers and students; teachers and students can view and update their own profiles.
+- **Exams & questions** — teachers create, read, update and delete exams, attach questions to exams, and admins publish exams.
+- **Exam results** — students can take exams and view their own results once published; admins publish results and list all results.
+- **Consistent API responses** — standard `{ status, message, data }` responses, pagination helpers and centralised error handling.
+
+## Tech Stack
+
+| Layer            | Technologies                                                |
+| ---------------- | ----------------------------------------------------------- |
+| **Runtime**      | Node.js                                                     |
+| **Framework**    | Express 4                                                   |
+| **Database**     | MongoDB with Mongoose 8                                     |
+| **Authentication** | `jsonwebtoken`, `bcrypt`                                  |
+| **Configuration**| `dotenv`                                                    |
+| **Logging**      | `morgan` HTTP request logger                                |
+| **Dev Tooling**  | `nodemon`                                                   |
+
+## Project Structure
+
+```text
+School_REST_Api/
+├── app/
+│   └── app.js                 # Express app, middleware and route mounting
+├── config/
+│   └── dbConnection.js        # MongoDB connection helper
+├── controller/
+│   ├── common.js              # Shared listing / response helpers
+│   ├── academic/              # Academic year, term, class level, program, subject, year group, exam, question, result
+│   └── staff/                 # Admin, teacher and student controllers
+├── middlewares/
+│   ├── authHandler.js         # JWT verification and role restriction
+│   ├── defaultHandler.js      # Response / pagination defaults
+│   └── errorHandler.js        # 404 and error handlers
+├── module/
+│   ├── academic/              # Mongoose models for academic entities
+│   └── staff/                 # Mongoose models for admins, teachers and students
+├── routes/
+│   ├── academic/              # Routers mounted under /api/v1/*
+│   └── staff/
+├── utils/
+│   ├── helper.js              # Token, password and helper utilities
+│   └── pagination.js          # Pagination helpers
+├── defaultValue.js            # Application defaults (token expiry, grading values, etc.)
+├── server.js                  # HTTP server entry point
+└── package.json
+```
 
 ## Getting Started
 
 ### Prerequisites
 
-Ensure you have the following installed:
+- Node.js 18 or newer
+- MongoDB running locally or a MongoDB Atlas cluster
 
--   [Node.js](https://nodejs.org/) (version 14 or higher)
--   [MongoDB](https://www.mongodb.com/)
+### 1. Clone the repository
 
-### Installation
+```bash
+git clone https://github.com/frksarkar/School_REST_Api.git
+cd School_REST_Api
+```
 
-1.  Clone the repository:
+### 2. Install dependencies
 
-        git clone https://github.com/frksarkar/school-management-api.git
-        cd school-management-API
+```bash
+npm install
+```
 
-2.  Install dependencies:
+### 3. Configure environment variables
 
-         npm install
+Create a `.env` file in the project root:
 
-3.  Set up environment variables. Create a `.env` file in the root directory and add the following:
+```env
+PORT=3000
+MONGODB_URL=mongodb://localhost:27017/school-management
+JWT_SECRET_KEY=your_jwt_secret
+```
 
-        PORT=3000
-        MONGODB_URI=mongodb://localhost:27017/school-management
-        JWT_SECRET=your_jwt_secret
+| Variable         | Purpose                                                                 |
+| ---------------- | ----------------------------------------------------------------------- |
+| `PORT`           | Port the API listens on (default `3000`)                                |
+| `MONGODB_URL`    | MongoDB connection string                                               |
+| `JWT_SECRET_KEY` | Secret used to sign and verify JWTs — set a strong value in production |
 
-### Running the Application
+### 4. Run the server
 
-Start the development server:
+```bash
+npm start          # node server.js
+# or, for auto-reload during development
+npm run server     # nodemon server
+```
 
-    npm start
+The API is served at **`http://localhost:3000/api/v1`**.
 
-The API will be running at `http://localhost:3000/api/v1`.
+## Authentication
+
+Protected endpoints expect the token in the `Authorization` header:
+
+```http
+Authorization: Bearer <token>
+```
+
+Tokens are returned by:
+
+- `POST /api/v1/admins/login`
+- `POST /api/v1/teachers/login`
+- `POST /api/v1/students/login`
+
+### Quick start with curl
+
+```bash
+# 1. Create the first admin
+curl -X POST http://localhost:3000/api/v1/admins/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"School Admin","email":"admin@example.com","password":"secret123"}'
+
+# 2. Log in and copy the token from the response
+curl -X POST http://localhost:3000/api/v1/admins/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@example.com","password":"secret123"}'
+
+# 3. Call a protected endpoint
+curl http://localhost:3000/api/v1/programs \
+  -H "Authorization: Bearer <token>"
+```
 
 ## API Endpoints
 
-### Admins
+All routes are prefixed with **`/api/v1`**.
 
--   **GET /api/v1/admins**
+### Staff & auth
 
-    -   Description: Get all admins
-    -   Response: List of admins
+| Resource           | Access                               | Routes                                                                                                                                                                                                 |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Admins**         | Public: `POST /register`, `POST /login` | **Admin:** `GET /`, `GET /profile`, `PUT /update`, `DELETE /:id`, `PUT /suspend/teacher/:id`, `PUT /unsuspend/teacher/:id`, `PUT /withdrawn/teacher/:id`, `PUT /unwithdrawn/teacher/:id`, `PUT /publish/exam/:id`, `PUT /unpublish/exam/:id` |
+| **Teachers**       | Public: `POST /login`                | **Teacher:** `GET /profile`, `PUT /update/profile` · **Admin:** `GET /`, `GET /admin/:teacherId`, `PUT /admin/:teacherId`, `POST /admin/register`, `DELETE /admin/:teacherId`                          |
+| **Students**       | Public: `POST /login`                | **Student:** `GET /profile`, `GET /result/:examId`, `PUT /update/profile`, `POST /exam/:examId` · **Admin:** `GET /`, `GET /admin/:studentId`, `PUT /admin/:studentId`, `POST /admin/register`, `DELETE /admin/:studentId` |
 
--   **POST /api/v1/admins**
+### Academic resources (admin unless noted)
 
-    -   Description: Create a new admin
-    -   Request Body: JSON object with admin details
-    -   Response: Created admin
+| Resource            | Base path                  | Routes                                                                                                      |
+| ------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Academic years**  | `/academic-years`          | `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                    |
+| **Academic terms**  | `/academic-terms`          | `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                    |
+| **Class levels**    | `/class-levels`            | `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                    |
+| **Programs**        | `/programs`                | `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                    |
+| **Subjects**        | `/subjects`                | `GET /`, `POST /:programId`, `GET /:id`, `PUT /:id`, `DELETE /:id/:programId`                               |
+| **Year groups**     | `/year-groups`             | `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`                                                    |
+| **Exams**           | `/exams`                   | **Teacher:** `GET /`, `POST /create`, `GET /:id`, `PUT /:id`, `DELETE /:id` · **Admin:** `PUT /publish/:examId` |
+| **Questions**       | `/questions`               | **Teacher:** `GET /`, `POST /:examId`, `GET /:id`, `PUT /:id`, `DELETE /:examId/:questionId`                 |
+| **Exam results**    | `/exam/results`            | **Admin:** `GET /`, `PUT /publish/:examId`                                                                  |
 
-### Academic Years
+## How It Works
 
--   **GET /api/v1/academic-years**
+1. `server.js` loads environment variables, starts the HTTP server and connects to MongoDB.
+2. `app/app.js` mounts JSON parsing, default handlers and one router per resource under `/api/v1`.
+3. `middlewares/authHandler.js` verifies the JWT and restricts each route to the required role (`admin`, `teacher` or `student`).
+4. Controllers validate input, apply business rules (for example, password hashing, exam publishing and result visibility) and return JSON responses.
+5. `utils/helper.js` and `defaultValue.js` provide shared token, password, grading and pagination defaults.
 
-    -   Description: Get all academic years
-    -   Response: List of academic years
+## Notes & Limitations
 
--   **POST /api/v1/academic-years**
-
-    -   Description: Create a new academic year
-    -   Request Body: JSON object with academic year details
-    -   Response: Created academic year
-
-### Academic Terms
-
--   **GET /api/v1/academic-terms**
-
-    -   Description: Get all academic terms
-    -   Response: List of academic terms
-
--   **POST /api/v1/academic-terms**
-
-    -   Description: Create a new academic term
-    -   Request Body: JSON object with academic term details
-    -   Response: Created academic term
-
-### Class Levels
-
--   **GET /api/v1/class-levels**
-
-    -   Description: Get all class levels
-    -   Response: List of class levels
-
--   **POST /api/v1/class-levels**
-
-    -   Description: Create a new class level
-    -   Request Body: JSON object with class level details
-    -   Response: Created class level
-
-### Programs
-
--   **GET /api/v1/programs**
-
-    -   Description: Get all programs
-    -   Response: List of programs
-
--   **POST /api/v1/programs**
-
-    -   Description: Create a new program
-    -   Request Body: JSON object with program details
-    -   Response: Created program
-
-### Subjects
-
--   **GET /api/v1/subjects**
-
-    -   Description: Get all subjects
-    -   Response: List of subjects
-
--   **POST /api/v1/subjects**
-
-    -   Description: Create a new subject
-    -   Request Body: JSON object with subject details
-    -   Response: Created subject
-
-### Year Groups
-
--   **GET /api/v1/year-groups**
-
-    -   Description: Get all year groups
-    -   Response: List of year groups
-
--   **POST /api/v1/year-groups**
-
-    -   Description: Create a new year group
-    -   Request Body: JSON object with year group details
-    -   Response: Created year group
-
-### Teachers
-
--   **GET /api/v1/teachers**
-
-    -   Description: Get all teachers
-    -   Response: List of teachers
-
--   **POST /api/v1/teachers**
-
-    -   Description: Create a new teacher
-    -   Request Body: JSON object with teacher details
-    -   Response: Created teacher
-
-### Exams
-
--   **GET /api/v1/exams**
-
-    -   Description: Get all exams
-    -   Response: List of exams
-
--   **POST /api/v1/exams**
-
-    -   Description: Create a new exam
-    -   Request Body: JSON object with exam details
-    -   Response: Created exam
-
-### Students
-
--   **GET /api/v1/students**
-
-    -   Description: Get all students
-    -   Response: List of students
-
--   **POST /api/v1/students**
-
-    -   Description: Create a new student
-    -   Request Body: JSON object with student details
-    -   Response: Created student
-
-### Questions
-
--   **GET /api/v1/questions**
-
-    -   Description: Get all questions
-    -   Response: List of questions
-
--   **POST /api/v1/questions**
-
-    -   Description: Create a new question
-    -   Request Body: JSON object with question details
-    -   Response: Created question
-
-### Exam Results
-
--   **GET /api/v1/exam/results**
-
-    -   Description: Get all exam results
-    -   Response: List of exam results
-
--   **POST /api/v1/exam/results**
-
-    -   Description: Create a new exam result
-    -   Request Body: JSON object with exam result details
-    -   Response: Created exam result
+- No automated tests or OpenAPI/Swagger specification are included.
+- Tokens expire after one day (`adminJwtExpiration`, `teacherJwtExpiration`, `studentJwtExpiration` in `defaultValue.js`).
+- `defaultValue.js` contains development fallbacks; always provide your own `MONGODB_URL` and a strong `JWT_SECRET_KEY` in `.env` for real deployments.
+- There is no refresh-token flow — clients should log in again after a token expires.
 
 ## Contributing
 
-We welcome contributions! Please fork the repository and submit a pull request for review.
-
-1.  Fork the repository
-2.  Create a feature branch (`git checkout -b feature/your-feature`)
-3.  Commit your changes (`git commit -m 'Add some feature'`)
-4.  Push to the branch (`git push origin feature/your-feature`)
-5.  Open a pull request
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/your-feature`)
+3. Commit your changes (`git commit -m 'Add some feature'`)
+4. Push to the branch (`git push origin feature/your-feature`)
+5. Open a pull request
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the [MIT License](LICENSE).
+
+## Author
+
+**Omar Faruk Sarkar** — Full-Stack Engineer
+
+- GitHub: [@frksarkar](https://github.com/frksarkar)
+- Portfolio: [frksarkar.com](https://www.frksarkar.com)
+- LinkedIn: [frk-sarkar](https://www.linkedin.com/in/frk-sarkar/)
+- Email: [frksarkar1@gmail.com](mailto:frksarkar1@gmail.com)
